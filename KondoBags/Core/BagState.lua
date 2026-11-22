@@ -107,7 +107,14 @@ function BagState:SetColumns(n)
 end
 
 function BagState:SetSlots(slots)
+  local prev = self.slots
   self.slots, self.typedSlots = SplitSlots(slots or {})
+  -- Bag swap (D16): translate the store by physical address BEFORE Reconcile so the old flat numbers
+  -- are never repaired against the wrong cells. self.addedSlots = { [slotIndex] = true } names the
+  -- slots that did not exist before (a bag grew); the view glows them like new loot. Cleared on the
+  -- next scan that is not itself a swap.
+  local xl = Sections.Remap(self.store, prev, self.slots)
+  self.addedSlots = xl and next(xl.added) and xl.added or nil
   self.store = Sections.Reconcile(self.store, #self.slots, self.slots)
   self.held = nil
   self:Emit("changed")

@@ -289,6 +289,76 @@ function Sections.Partition(store, slots, columns, typedSlots)
   return { columns = columns, typed = typed, loose = loose, sections = sections }
 end
 
+-- Bag swap (SPECS/00 D16). The store is keyed by FLAT index, and the flat index of every slot in
+-- bags after a swapped one changes when that bag's size changes (Scan: backpack, then bag 1..4 in
+-- order). Without this, Reconcile "repairs" the old numbers against new cells and Keep shuffles
+-- (owner 2026-11-22: a 6-slot bag swapped for an 8-slot one scrambled every section).
+--
+-- Translate the store from the previous ref list to the new one by PHYSICAL ADDRESS (bagID, slot):
+--   * a (bagID, slot) present in both lists keeps its position / Keep membership under its new number;
+--   * one that vanished (bag shrank / removed) is dropped from map, kept and orders;
+--   * one that is new (bag grew / added) is not in the table; Reconcile appends it at the TOP-LEFT of
+--     incoming -- exactly like a slot released from Keep.
+--   * second pass, kept items only: Blizzard relocates the items of a REPLACED bag within that bag.
+--     A kept slot that vanished is followed by itemID to a slot of the SAME bag that was empty (or
+--     absent) before; the kept mark moves with it. Best effort; a miss just lands the item in incoming.
+-- Pure map edit, zero server ops. Returns the old->new table when anything was translated, else nil.
+--   oldSlots / newSlots: { KondoBags_SlotRef... } general lists, index i = slot i-1
+--   Result also carries .added = { [newFlat] = true } for slots with no old address (the view glows them).
+function Sections.Remap(store, oldSlots, newSlots)
+  if not oldSlots or not newSlots or #oldSlots == 0 then return nil end
+  local newAt, oldAt = {}, {}                               -- "bag:slot" -> flat
+  for i, r in ipairs(newSlots) do newAt[r.bagID .. ":" .. r.slot] = i - 1 end
+  for i, r in ipairs(oldSlots) do oldAt[r.bagID .. ":" .. r.slot] = i - 1 end
+  local xl = {}                                             -- old flat -> new flat | nil
+  local identity = #oldSlots == #newSlots
+  for i, r in ipairs(oldSlots) do
+    xl[i - 1] = newAt[r.bagID .. ":" .. r.slot]
+    if xl[i - 1] ~= i - 1 then identity = false end
+  end
+  if identity then return nil end
+  -- pass 2: a kept slot whose address vanished -> same bag, same itemID, in a slot that was EMPTY or
+  -- absent before. Such a target's own identity mapping (old empty -> new) is dropped: the position
+  -- it had as a hole is interchangeable (D15), the kept mark is not. Each target taken once.
+  local taken = {}
+  for old in pairs(store.kept) do
+    if xl[old] == nil then
+      local ro = oldSlots[old + 1]
+      local id = ro and ro.item and ro.item.itemID
+      if id then
+        for j, rn in ipairs(newSlots) do
+          local nf = j - 1
+          if not taken[nf] and rn.bagID == ro.bagID and rn.item and rn.item.itemID == id then
+            local wasFlat = oldAt[rn.bagID .. ":" .. rn.slot]
+            local was = wasFlat and oldSlots[wasFlat + 1]
+            if not was or not was.item then
+              if wasFlat then xl[wasFlat] = nil end
+              xl[old] = nf; taken[nf] = true; break
+            end
+          end
+        end
+      end
+    end
+  end
+  local map = {}
+  for _, s in ipairs(store.map) do local n = xl[s]; if n ~= nil then map[#map + 1] = n end end
+  store.map = map
+  local kept = {}
+  for s, gid in pairs(store.kept) do local n = xl[s]; if n ~= nil then kept[n] = gid end end
+  store.kept = kept
+  for _, g in ipairs(store.list) do
+    local order = {}
+    for _, s in ipairs(g.order) do local n = xl[s]; if n ~= nil then order[#order + 1] = n end end
+    g.order = order
+  end
+  local mapped = {}
+  for _, n in pairs(xl) do mapped[n] = true end
+  local added = {}
+  for i = 1, #newSlots do if not mapped[i - 1] then added[i - 1] = true end end
+  xl.added = added
+  return xl
+end
+
 -- Validate/repair a saved store against the current bag:
 --   * pre-D15 stores (boundary / per-item sets / no map) -> fresh;
 --   * kept entries that are out of range, EMPTY (D13.1) or name an unknown group are Released;

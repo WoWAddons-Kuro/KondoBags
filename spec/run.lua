@@ -638,6 +638,82 @@ test("adopt: a stack the player drags OUT of Keep is NOT adopted back (nothing m
 end)
 
 -- ---------------------------------------------------------------------------
+-- Bag swap (D16): the store follows PHYSICAL addresses when a bag's size changes
+-- ---------------------------------------------------------------------------
+-- Two-bag flat list: backpack bag 0 with n0 slots then bag 1 with n1 slots. filled = { "b:s", ... }
+-- as "bagID:slot" (1-based slot); itemID = 100*bag + slot so items are recognisable across scans.
+local function Bags(n0, n1, filled)
+  local set = {}
+  for _, k in ipairs(filled or {}) do set[k] = true end
+  local slots = {}
+  for s = 1, n0 do slots[#slots + 1] = { bagID = 0, slot = s, item = set["0:" .. s] and Item(s) or nil } end
+  for s = 1, n1 do slots[#slots + 1] = { bagID = 1, slot = s, item = set["1:" .. s] and Item(100 + s) or nil } end
+  return slots
+end
+local function KeptIDs(bag)
+  local t = {}
+  for _, s in ipairs(bag.store.list[1].order) do local r = bag.slots[s + 1]; t[#t + 1] = r.item and r.item.itemID or "_" end
+  return table.concat(t, " ")
+end
+
+test("bag swap: BIGGER bag -- kept items in the backpack keep their numbers, new slots join incoming top-left and are flagged added", function()
+  -- backpack 4 slots (phys 0..3), bag 1 has 2 slots (phys 4,5). Kept: backpack 3 (phys 3) and bag1 slot 2 (phys 5).
+  local bag = B.New({ store = KeepStore({ 3, 5 }), slots = Bags(4, 2, { "0:1", "0:4", "1:1", "1:2" }), columns = 6 })
+  eq(KeptIDs(bag), "4 102")
+  eq(IncomingSlots(bag), "4 _2 _1 0")
+  -- equip a 4-slot bag in bag 1: Blizzard keeps items in the same bag slots; phys 4..7 now
+  bag:SetSlots(Bags(4, 4, { "0:1", "0:4", "1:1", "1:2" }))
+  eq(KeptIDs(bag), "4 102", "Keep content and order unchanged")
+  ok(S.IsKept(bag.store, 3) and S.IsKept(bag.store, 5), "same physical cells (phys 5 is still bag1 slot 2)")
+  eq(IncomingSlots(bag), "_7 _6 4 _2 _1 0", "the two new slots arrive at the top-left of incoming; old positions untouched")
+  ok(bag.addedSlots and bag.addedSlots[6] and bag.addedSlots[7] and not bag.addedSlots[4], "added set names exactly the new slots")
+end)
+
+test("bag swap: bag size change SHIFTS later bags -- kept items in bag 2 follow their address", function()
+  -- three bags: bp 2 slots (0,1), bag1 2 slots (2,3), bag2 2 slots (4,5). Kept: bag2 slot 2 = phys 5.
+  local function Three(n1)
+    local s = {}
+    for i = 1, 2 do s[#s + 1] = { bagID = 0, slot = i, item = Item(i) } end
+    for i = 1, n1 do s[#s + 1] = { bagID = 1, slot = i } end
+    for i = 1, 2 do s[#s + 1] = { bagID = 2, slot = i, item = Item(200 + i) } end
+    return s
+  end
+  local bag = B.New({ store = KeepStore({ 5 }), slots = Three(2), columns = 8 })
+  eq(KeptIDs(bag), "202")
+  bag:SetSlots(Three(4))                                 -- bag1 grew by 2: bag2 is now phys 6,7
+  eq(KeptIDs(bag), "202", "the kept item is still item 202 ...")
+  ok(S.IsKept(bag.store, 7) and not S.IsKept(bag.store, 5), "... now under phys 7; phys 5 (a new bag1 slot) is loose")
+  eq(IncomingSlots(bag), "_5 _4 6 _3 _2 1 0", "new bag1 slots top-left; bag2 slot 1 (now phys 6) keeps its position")
+end)
+
+test("bag swap: SMALLER bag -- vanished slots drop out; incoming compacts like a slot taken for Keep", function()
+  local bag = B.New({ store = KeepStore({ 3 }), slots = Bags(4, 4, { "0:1", "0:4", "1:1" }), columns = 8 })
+  eq(IncomingSlots(bag), "_7 _6 _5 4 _2 _1 0")
+  bag:SetSlots(Bags(4, 2, { "0:1", "0:4", "1:1" }))      -- bag1 shrinks to 2: phys 6,7 gone
+  eq(IncomingSlots(bag), "_5 4 _2 _1 0", "positions of the survivors unchanged; nothing re-sorted")
+  eq(KeptIDs(bag), "4")
+  ok(bag.addedSlots == nil, "nothing added")
+end)
+
+test("bag swap: a KEPT item Blizzard relocated inside the replaced bag is followed by itemID", function()
+  -- bag1 has 4 slots, kept item in bag1 slot 4 (phys 7). Player equips a 2-slot bag: Blizzard moves the item to bag1 slot 1.
+  local before = Bags(4, 4, { "1:4" })
+  local bag = B.New({ store = KeepStore({ 7 }), slots = before, columns = 8 })
+  eq(KeptIDs(bag), "104")
+  local after = Bags(4, 2, {})
+  after[5].item = before[8].item                        -- bag1 slot 1 (phys 4) now holds item 104
+  bag:SetSlots(after)
+  eq(KeptIDs(bag), "104", "still kept")
+  ok(S.IsKept(bag.store, 4), "under its new address")
+end)
+
+test("bag swap: an ordinary loot scan (same shape) is NOT a remap", function()
+  local slots = Bags(4, 2, { "0:1" })
+  local bag = B.New({ store = KeepStore({}), slots = slots, columns = 6 })
+  ok(S.Remap(bag.store, bag.slots, Bags(4, 2, { "0:1", "0:2" })) == nil)
+end)
+
+-- ---------------------------------------------------------------------------
 for _, t in ipairs(tests) do
   local okRun, err = pcall(t.fn)
   if okRun then

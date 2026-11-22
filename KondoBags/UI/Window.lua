@@ -347,6 +347,8 @@ end
 local function ClearNewItemGlow(b)
   local ref = b.cell and b.cell.ref
   if ref and C_NewItems and C_NewItems.RemoveNewItem then C_NewItems.RemoveNewItem(ref.bagID, ref.slot) end
+  -- an added-by-bag-swap slot (D16) is "seen" the same way
+  if ref and view.bag and view.bag.addedSlots then view.bag.addedSlots[ref.slotIndex] = nil end
   if b.NewItemTexture then b.NewItemTexture:Hide() end
   if b.BattlepayItemTexture then b.BattlepayItemTexture:Hide() end
   if b.newitemglowAnim and b.newitemglowAnim:IsPlaying() then b.newitemglowAnim:Stop() end
@@ -590,7 +592,10 @@ local function DressCell(b, cell, theme)
     -- glow only when the client flags the slot new (looted this session), exactly like stock.
     -- Colour: the template defaults to bags-glow-green, which reads as "uncommon gear"; stock
     -- mainline picks an atlas per quality. We use the neutral white glow for every new item.
-    local isNew = item ~= nil and C_NewItems and C_NewItems.IsNewItem and C_NewItems.IsNewItem(ref.bagID, ref.slot)
+    -- ALSO: slots that did not exist before the last scan (a bigger bag was equipped, D16) glow
+    -- even though they are empty, so the player sees where the new room landed. Hover clears it.
+    local added = view.bag.addedSlots and view.bag.addedSlots[ref.slotIndex]
+    local isNew = added or (item ~= nil and C_NewItems and C_NewItems.IsNewItem and C_NewItems.IsNewItem(ref.bagID, ref.slot))
     if b.NewItemTexture then
       if isNew and b.NewItemTexture.SetAtlas then b.NewItemTexture:SetAtlas("bags-glow-white", true) end
       b.NewItemTexture:SetShown(isNew and true or false)
