@@ -262,7 +262,7 @@ Terminology: while an item is carried with Shift down the window is in **insert 
 | Drop kept `k` on kept `j` | none | reorder: `k` takes `j`'s position in `order` (any group) |
 | **Shift** while carrying (insert mode) | drop = pin / reorder as above at the **insert index** under the marker; a Shift-drop on an **item cell** is intercepted by us and is NEVER a stock swap | vertical insert marker between the two cells nearest the mouse; grid does not move |
 | Loose on loose / empty | stock swap/place | stock |
-| Hover the lock cell | — | tooltip: section name, count, "drop an item here to keep it" |
+| Hover the lock cell | — | tooltip, one wrapped paragraph: *"Drop an item to keep it in this section."* (white) *"Hold Shift to drop between items. Right-click to configure."* (grey). No title or count. |
 | *(later)* right-click the lock cell | — | rename, dissolve, new section |
 
 ```lua

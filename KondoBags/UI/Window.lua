@@ -716,11 +716,10 @@ Cell_OnEnter = function(b)
   bag:SetHover(cell)
   GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
   if cell.kind == Layout.CELL_DROP then
-    local s = bag:Section(cell.sectionID)
-    local n = s and ns.Sections.ItemCount(s) or 0
-    GameTooltip:SetText((s and s.name ~= "" and s.name) or "Section", 1, 1, 1)
-    GameTooltip:AddLine(n .. " kept item" .. (n == 1 and "" or "s"), 0.8, 0.8, 0.8)
-    GameTooltip:AddLine("Drop an item here to keep it in this section.", 0.6, 0.6, 0.6, true)
+    -- One wrapped paragraph: the primary action in white (inline colour escape), the two
+    -- secondary hints in the line's base grey. No title / count: the lock is self-explanatory.
+    GameTooltip:SetText("|cffffffffDrop an item to keep it in this section.|r "
+      .. "Hold Shift to drop between items. Right-click to configure.", 0.7, 0.7, 0.7, 1, true)
   elseif cell.ref and cell.ref.item then
     local it = cell.ref.item
     GameTooltip:SetText(it.name, QualityColor(it.quality))
