@@ -164,6 +164,11 @@ stock bags hide the texture entirely (`ContainerFrame.Vanilla.lua`). We draw it 
 - **Typed-cell tint on occupied cells** (`eb63acf`). The `ItemButton` icon is a full-cell BORDER-layer texture that covers the Quickslot ring, so
   tinting `NormalTexture` can only ever show on EMPTY cells. Occupied typed cells carry the kind tint on the OVERLAY `IconBorder` when the item
   has no quality colour.
+- **Era's first bank bag swallowed** (owner, Era, 2026-12-01). `IsOurBag` bounded the empty-slot fallback with `Enum.BagIndex.ReagentBag` (5),
+  which EXISTS on Era too -- where bag 5 is `BankBag_1` (`NUM_BAG_SLOTS+1`). The first bank bag was re-parented into the sink (opened invisibly)
+  and its bank slot toggled our window, breaking R3. The held-ID range is now a provider fact: `P.LastHeldBagID()` / `P.IsHeldBagID(bagID)`
+  (Era `0..NUM_BAG_SLOTS`, Mainline `0..Enum.BagIndex.ReagentBag`, Mock = its bag list); `StockBags` never derives it from globals. Rule:
+  **never bound the held range by `Enum.BagIndex.ReagentBag` or any shared constant at a use site** -- ask the provider.
 
 ### Added in the same tag (owner requests, 2026-11-18)
 

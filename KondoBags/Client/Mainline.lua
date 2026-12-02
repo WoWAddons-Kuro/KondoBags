@@ -12,12 +12,19 @@ local P = { name = "Mainline" }
 -- typed bags, never a general bag. Blizzard's name for it has nothing to do with a "reagent bag" kind.
 function P.BagIDs()
   local ids = {}
-  local last = (Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag) or (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4)
-  for bag = 0, last do
+  for bag = 0, P.LastHeldBagID() do
     if P.NumSlots(bag) > 0 then ids[#ids + 1] = bag end
   end
   return ids
 end
+
+-- KondoBags_HeldBagID range on the Mainline family: backpack (0), bags 1-4, profession-bag slot (5).
+-- Bank containers are far away (Enum.BagIndex.CharacterBankTab_1..), never adjacent to the held range.
+function P.LastHeldBagID()
+  return (Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag) or NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
+end
+-- Is `bagID` a bag worn on the character (backpack + equipped bag slots), occupied or empty?
+function P.IsHeldBagID(bagID) return bagID ~= nil and bagID >= 0 and bagID <= P.LastHeldBagID() end
 
 function P.NumSlots(bag) return C_Container.GetContainerNumSlots(bag) or 0 end
 

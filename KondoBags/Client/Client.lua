@@ -8,6 +8,8 @@
 --   KondoBags_ClientProvider = {
 --     name     = "Era" | "Mainline" | "Mock",
 --     BagIDs   = function() -> { KondoBags_BagID... }     -- every bag we draw, general first, in flat-index order
+--     LastHeldBagID = function() -> KondoBags_BagID        -- highest WORN bag ID (Era 4, Mainline 5 = profession slot)
+--     IsHeldBagID   = function(bagID) -> bool              -- 0..LastHeldBagID: worn bag, occupied or empty; never a bank bag
 --     NumSlots = function(bagID) -> number
 --     FreeSlots= function(bagID) -> numFree, KondoBags_FamilyMask
 --     BagKind  = function(bagID) -> KondoBags_SlotKind     -- "general" | KondoBags_BagFamily (see below)

@@ -20,6 +20,8 @@ function Client.NewMock(refs)
 
   local P = { name = "Mock", cursor = nil, inCombat = false }
   function P.BagIDs() local t = {}; for i, id in ipairs(order) do t[i] = id end; return t end
+  function P.LastHeldBagID() local last = 0; for _, id in ipairs(order) do if id > last then last = id end end; return last end
+  function P.IsHeldBagID(bagID) return bagID ~= nil and bagID >= 0 and bagID <= P.LastHeldBagID() end
   function P.NumSlots(bag) return byBag[bag] and byBag[bag].n or 0 end
   function P.FreeSlots(bag)
     local b = byBag[bag]; if not b then return 0, 0 end

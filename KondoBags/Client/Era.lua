@@ -40,6 +40,14 @@ function P.BagIDs()
   return ids
 end
 
+-- KondoBags_HeldBagID range on Era: backpack (0) and bags 1-4 ONLY. Bag 5 is BankBag_1 (bank bags are
+-- NUM_BAG_SLOTS+1 .. NUM_BAG_SLOTS+NUM_BANKBAGSLOTS, adjacent to the held range). Enum.BagIndex.ReagentBag
+-- (= 5) EXISTS on Era too, so it must never be used to bound the held range here: it swallowed the first
+-- bank bag into the stock-frame sink and made its bank slot toggle our window (owner, Era, 2026-12-01).
+function P.LastHeldBagID() return NUM_BAG_SLOTS or 4 end
+-- Is `bagID` a bag worn on the character (backpack + equipped bag slots), occupied or empty?
+function P.IsHeldBagID(bagID) return bagID ~= nil and bagID >= 0 and bagID <= P.LastHeldBagID() end
+
 function P.BagKind(bag)
   if KEYRING_CONTAINER and bag == KEYRING_CONTAINER then return "keyring" end
   return Client.KindFromFamilySet(P.BagFamilySet(bag))

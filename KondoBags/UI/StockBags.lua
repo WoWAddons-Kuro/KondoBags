@@ -26,10 +26,11 @@ function StockBags.IsOurBag(bagID)
   -- it never claims the container, so the provider's BagIDs() is not consulted for the keyring here.
   if KEYRING_CONTAINER and bagID == KEYRING_CONTAINER then return false end
   for _, id in ipairs(ns.Client.Active().BagIDs()) do if id == bagID then return true end end
-  -- An empty bag slot has no BagIDs() entry but is still a held bag, never a bank bag.
-  local maxHeld = (Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag) or NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
-  if bagID >= 0 and bagID <= maxHeld then return true end
-  return false
+  -- An empty bag slot has no BagIDs() entry but is still a held bag, never a bank bag. WHICH IDs are
+  -- held is a flavour fact owned by the provider (R3): on Era bag 5 is BankBag_1, on Forever it is the
+  -- profession-bag slot. Enum.BagIndex.ReagentBag (= 5) exists on BOTH, so it was never a safe bound
+  -- here -- it swallowed Era's first bank bag (owner, 2026-12-01).
+  return ns.Client.Active().IsHeldBagID(bagID)
 end
 
 -- The gates stock applies before it opens anything; we refuse whenever stock would.
